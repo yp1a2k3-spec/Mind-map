@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>나의 목표 마인드맵</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#f5f4f0;font-family:'Noto Sans KR',sans-serif;overflow:hidden;width:100vw;height:100vh;}
+.toolbar{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.92);border:1px solid rgba(0,0,0,0.1);border-radius:40px;padding:8px 20px;backdrop-filter:blur(16px);box-shadow:0 4px 24px rgba(0,0,0,0.1);white-space:nowrap;}
+.toolbar-title{font-family:'Noto Serif KR',serif;font-weight:900;font-size:0.85rem;background:linear-gradient(90deg,#e05c5c,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;padding-right:12px;border-right:1px solid rgba(0,0,0,0.1);}
+.toolbar button{background:#f0eeea;border:1px solid rgba(0,0,0,0.1);color:#444;font-family:'Noto Sans KR',sans-serif;font-size:0.72rem;padding:5px 14px;border-radius:20px;cursor:pointer;transition:all 0.2s;}
+.toolbar button:hover{background:#e8e4ff;border-color:#8b5cf6;color:#5b21b6;}
+.toolbar .hint{font-size:0.67rem;color:#aaa;}
+#canvas{width:100%;height:100%;position:relative;overflow:hidden;cursor:grab;}
+#canvas.grabbing{cursor:grabbing;}
+#map-root{position:absolute;transform-origin:0 0;}
+svg#svg-lines{position:absolute;top:0;left:0;pointer-events:none;overflow:visible;}
+.node{position:absolute;transform:translate(-50%,-50%);user-select:none;}
+.node-center .bubble{width:110px;height:110px;border-radius:50%;background:linear-gradient(135deg,#e05c5c,#8b5cf6);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 8px 32px rgba(139,92,246,0.3),0 2px 8px rgba(0,0,0,0.12);transition:transform 0.25s;cursor:pointer;}
+.node-center .bubble:hover{transform:scale(1.07);}
+.node-center .ico{font-size:1.7rem;}
+.node-center .lbl{font-family:'Noto Serif KR',serif;font-weight:900;font-size:0.75rem;color:#fff;margin-top:3px;text-align:center;line-height:1.25;padding:0 8px;outline:none;}
+.node-d1 .bubble{border-radius:14px;padding:9px 15px;display:flex;align-items:center;gap:7px;font-weight:700;font-size:0.82rem;border:2px solid;background:#fff;box-shadow:0 3px 14px rgba(0,0,0,0.09);transition:transform 0.18s,box-shadow 0.18s;cursor:pointer;position:relative;}
+.node-d1 .bubble:hover{transform:scale(1.05);box-shadow:0 5px 20px rgba(0,0,0,0.13);}
+.node-d1 .ico{font-size:1.1rem;}
+.node-d1 .lbl{outline:none;min-width:36px;cursor:text;}
+.node-d2 .bubble,.node-d3 .bubble,.node-d4 .bubble{border-radius:10px;padding:6px 12px;display:flex;align-items:center;gap:6px;font-size:0.73rem;background:#fff;border:1.5px solid;color:#333;box-shadow:0 2px 8px rgba(0,0,0,0.07);transition:transform 0.15s,box-shadow 0.15s;cursor:pointer;position:relative;white-space:nowrap;}
+.node-d2 .bubble:hover,.node-d3 .bubble:hover,.node-d4 .bubble:hover{transform:scale(1.05);box-shadow:0 3px 12px rgba(0,0,0,0.12);}
+.node-d3 .bubble,.node-d4 .bubble{padding:5px 10px;font-size:0.68rem;border-radius:8px;}
+.node-d4 .bubble{font-size:0.64rem;padding:4px 8px;}
+.node-lbl{outline:none;min-width:30px;cursor:text;}
+.btn-add-child,.btn-del{position:absolute;border:none;cursor:pointer;display:none;align-items:center;justify-content:center;border-radius:50%;font-size:0.65rem;font-weight:700;transition:all 0.15s;}
+.node:hover .btn-add-child,.node:hover .btn-del{display:flex;}
+.btn-add-child{width:20px;height:20px;background:#8b5cf6;color:#fff;right:-9px;top:-9px;box-shadow:0 2px 6px rgba(139,92,246,0.4);}
+.btn-add-child:hover{background:#7c3aed;transform:scale(1.15);}
+.btn-del{width:18px;height:18px;background:#ff4757;color:#fff;left:-8px;top:-8px;box-shadow:0 2px 6px rgba(255,71,87,0.4);}
+.btn-del:hover{background:#e0001e;transform:scale(1.15);}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.3);z-index:500;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-bg.open{display:flex;}
+.modal{background:#fff;border-radius:20px;padding:26px;width:320px;box-shadow:0 20px 60px rgba(0,0,0,0.18);animation:pop 0.2s ease;}
+@keyframes pop{from{transform:scale(0.92);opacity:0;}to{transform:scale(1);opacity:1;}}
+.modal h3{font-family:'Noto Serif KR',serif;font-size:0.95rem;color:#1a1a1a;margin-bottom:16px;}
+.modal label{font-size:0.72rem;color:#888;display:block;margin-bottom:5px;}
+.modal input{width:100%;background:#f7f6f3;border:1.5px solid #e5e3de;border-radius:10px;padding:9px 12px;color:#222;font-family:'Noto Sans KR',sans-serif;font-size:0.83rem;margin-bottom:14px;outline:none;transition:border-color 0.18s;}
+.modal input:focus{border-color:#8b5cf6;}
+.emoji-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;}
+.emoji-opt{width:32px;height:32px;background:#f7f6f3;border:2px solid transparent;border-radius:8px;font-size:0.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color 0.12s;}
+.emoji-opt.sel{border-color:#8b5cf6;background:#f0eeff;}
+.color-row{display:flex;gap:7px;margin-bottom:16px;}
+.color-opt{width:24px;height:24px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:all 0.12s;}
+.color-opt.sel{border-color:#333;transform:scale(1.15);}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;}
+.modal-btns button{padding:7px 18px;border-radius:10px;border:none;font-family:'Noto Sans KR',sans-serif;font-size:0.78rem;font-weight:700;cursor:pointer;}
+.btn-cancel{background:#f0eeea;color:#666;}
+.btn-confirm{background:linear-gradient(135deg,#e05c5c,#8b5cf6);color:#fff;}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span class="toolbar-title">🎯 목표 마인드맵</span>
+  <button onclick="openAddModal(null)">+ 대주제 추가</button>
+  <button onclick="resetView()">화면 맞추기</button>
+  <span class="hint">배경 드래그 이동 · 스크롤 확대/축소</span>
+</div>
+<div id="canvas">
+  <div id="map-root">
+    <svg id="svg-lines" width="3000" height="3000"></svg>
+  </div>
+</div>
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="modal-h">노드 추가</h3>
+    <label>이모지 (선택)</label>
+    <div class="emoji-row" id="emoji-row"></div>
+    <label>내용</label>
+    <input type="text" id="modal-input" placeholder="입력하세요…" />
+    <div id="color-wrap">
+      <label>색상</label>
+      <div class="color-row" id="color-row"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-confirm" onclick="confirmModal()">추가</button>
+    </div>
+  </div>
+</div>
+<script>
+const PALETTE=['#e05c5c','#f59e0b','#10b981','#3b82f6','#8b5cf6','#f97316','#06b6d4','#ec4899'];
+const EMOJIS=['🎯','💪','📚','💼','❤️','🌿','✈️','🎨','🏃','💰','🧘','🤝','🌱','🏠','🎵','🔥','⚡','🌟','🎓','🛠'];
+let tree={id:'root',label:'나의 목표',ico:'🎯',color:null,children:[{id:'m1',label:'건강 & 체력',ico:'💪',color:'#e05c5c',children:[{id:'m1a',label:'주 3회 운동',ico:'',color:'#e05c5c',children:[{id:'m1a1',label:'헬스장 등록',ico:'',color:'#e05c5c',children:[]},{id:'m1a2',label:'러닝 5km',ico:'',color:'#e05c5c',children:[]}]},{id:'m1b',label:'수면 7시간',ico:'',color:'#e05c5c',children:[]},{id:'m1c',label:'식단 관리',ico:'',color:'#e05c5c',children:[]}]},{id:'m2',label:'커리어 성장',ico:'💼',color:'#3b82f6',children:[{id:'m2a',label:'사이드 프로젝트',ico:'',color:'#3b82f6',children:[{id:'m2a1',label:'아이디어 선정',ico:'',color:'#3b82f6',children:[]},{id:'m2a2',label:'MVP 출시',ico:'',color:'#3b82f6',children:[]}]},{id:'m2b',label:'독서 월 2권',ico:'',color:'#3b82f6',children:[]},{id:'m2c',label:'자격증 취득',ico:'',color:'#3b82f6',children:[]}]},{id:'m3',label:'관계 & 소통',ico:'🤝',color:'#10b981',children:[{id:'m3a',label:'가족 주 1회 통화',ico:'',color:'#10b981',children:[]},{id:'m3b',label:'친구 모임 월 1회',ico:'',color:'#10b981',children:[]}]}]};
+function uid(){return 'n'+Math.random().toString(36).slice(2,9);}
+let selEmoji='',selColor=PALETTE[0],modalParentId=null;
+function openAddModal(parentId){modalParentId=parentId;const isRoot=parentId===null;selColor=isRoot?PALETTE[tree.children.length%PALETTE.length]:(findNode(tree,parentId)?.color||PALETTE[0]);selEmoji=isRoot?EMOJIS[Math.floor(Math.random()*4)]:'';document.getElementById('modal-h').textContent=isRoot?'대주제 추가':'소주제 추가';document.getElementById('color-wrap').style.display=isRoot?'block':'none';document.getElementById('modal-input').value='';buildEmojiRow();buildColorRow();document.getElementById('modal').classList.add('open');setTimeout(()=>document.getElementById('modal-input').focus(),80);}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function confirmModal(){const label=document.getElementById('modal-input').value.trim();if(!label)return;const newNode={id:uid(),label,ico:selEmoji,color:null,children:[]};if(modalParentId===null){newNode.color=selColor;tree.children.push(newNode);}else{const parent=findNode(tree,modalParentId);newNode.color=parent.color;parent.children.push(newNode);}closeModal();render();}
+function buildEmojiRow(){document.getElementById('emoji-row').innerHTML=['(없음)',...EMOJIS].map((e,i)=>`<div class="emoji-opt${e===selEmoji||(!selEmoji&&i===0)?' sel':''}" onclick="selEmoji='${i===0?'':e}';buildEmojiRow()">${i===0?'—':e}</div>`).join('');}
+function buildColorRow(){document.getElementById('color-row').innerHTML=PALETTE.map(c=>`<div class="color-opt${c===selColor?' sel':''}" style="background:${c}" onclick="selColor='${c}';buildColorRow()"></div>`).join('');}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&document.getElementById('modal').classList.contains('open'))confirmModal();});
+function findNode(node,id){if(node.id===id)return node;for(const c of node.children){const r=findNode(c,id);if(r)return r;}return null;}
+function deleteNode(parentNode,id){const i=parentNode.children.findIndex(c=>c.id===id);if(i!==-1){parentNode.children.splice(i,1);return true;}for(const c of parentNode.children){if(deleteNode(c,id))return true;}return false;}
+const CX=700,CY=580;
+function computeLayout(){const pos=new Map();pos.set('root',{x:CX,y:CY});const d1count=tree.children.length;tree.children.forEach((m,mi)=>{const a1=(2*Math.PI/d1count)*mi-Math.PI/2;const r1=210;const mx=CX+r1*Math.cos(a1);const my=CY+r1*Math.sin(a1);pos.set(m.id,{x:mx,y:my});layoutChildren(m,mx,my,a1*180/Math.PI,r1,pos,1);});return pos;}
+function layoutChildren(node,px,py,parentAngleDeg,parentR,pos,depth){if(!node.children.length)return;const n=node.children.length;const spreadTotal=Math.min(70,140/Math.max(n,1));const r=depth===1?165:depth===2?145:130;const baseAngle=Math.atan2(py-CY,px-CX)*180/Math.PI;node.children.forEach((child,ci)=>{const offset=spreadTotal*(ci-(n-1)/2);const a=(baseAngle+offset)*Math.PI/180;const cx=px+r*Math.cos(a);const cy=py+r*Math.sin(a);pos.set(child.id,{x:cx,y:cy});layoutChildren(child,cx,cy,baseAngle+offset,r,pos,depth+1);});}
+function render(){const root=document.getElementById('map-root');[...root.querySelectorAll('.node')].forEach(n=>n.remove());const svg=document.getElementById('svg-lines');svg.innerHTML='';const pos=computeLayout();drawEdges(tree,pos,svg);drawNode(tree,pos,root,0);}
+function drawEdges(node,pos,svg){const p=pos.get(node.id);node.children.forEach(child=>{const cp=pos.get(child.id);if(!p||!cp)return;const color=child.color||'#999';const depth=getDepth(tree,child.id);const w=depth<=1?2.2:depth===2?1.6:1.2;const opacity=depth<=1?0.65:depth===2?0.5:0.38;curve(svg,p.x,p.y,cp.x,cp.y,color,w,opacity,depth>1);drawEdges(child,pos,svg);});}
+function getDepth(root,id,d=0){if(root.id===id)return d;for(const c of root.children){const r=getDepth(c,id,d+1);if(r!==-1)return r;}return -1;}
+function drawNode(node,pos,container,depth){const p=pos.get(node.id);if(!p)return;const el=document.createElement('div');el.className='node'+(depth===0?' node-center':` node-d${Math.min(depth,4)}`);el.style.left=p.x+'px';el.style.top=p.y+'px';el.dataset.id=node.id;const color=node.color||'#8b5cf6';if(depth===0){el.innerHTML=`<div class="bubble"><div class="ico">${node.ico}</div><div class="lbl" contenteditable="true" onblur="updateLabel('${node.id}',this.innerText)">${node.label}</div></div>`;}else{const showIco=node.ico?`<span class="node-ico">${node.ico}</span>`:'';el.innerHTML=`<div class="bubble" style="border-color:${color};"><span class="node-ico">${node.ico||''}</span><span class="node-lbl" contenteditable="true" onblur="updateLabel('${node.id}',this.innerText)" style="color:${depth>=2?'#333':color}">${node.label}</span><button class="btn-add-child" title="소주제 추가" onclick="event.stopPropagation();openAddModal('${node.id}')">+</button><button class="btn-del" title="삭제" onclick="event.stopPropagation();removeNode('${node.id}')">✕</button></div>`;}container.appendChild(el);node.children.forEach(child=>drawNode(child,pos,container,depth+1));}
+function curve(svg,x1,y1,x2,y2,color,w,opacity,dashed){const dx=(x2-x1)*0.42;const d=`M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`;const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('stroke',color);p.setAttribute('stroke-width',w);p.setAttribute('fill','none');p.setAttribute('opacity',opacity);if(dashed)p.setAttribute('stroke-dasharray','5 4');svg.appendChild(p);}
+function updateLabel(id,val){const n=findNode(tree,id);if(n)n.label=val.trim()||n.label;}
+function removeNode(id){deleteNode(tree,id);render();}
+let tx=0,ty=0,sc=1,drag=false,lx=0,ly=0;
+function applyT(){document.getElementById('map-root').style.transform=`translate(${tx}px,${ty}px) scale(${sc})`;}
+function resetView(){const cvs=document.getElementById('canvas');sc=Math.min(cvs.clientWidth/1500,cvs.clientHeight/1250,0.92);tx=cvs.clientWidth/2-CX*sc;ty=cvs.clientHeight/2-CY*sc;applyT();}
+const cvs=document.getElementById('canvas');
+cvs.addEventListener('mousedown',e=>{if(e.target.closest('.node'))return;drag=true;lx=e.clientX;ly=e.clientY;cvs.classList.add('grabbing');});
+document.addEventListener('mousemove',e=>{if(!drag)return;tx+=e.clientX-lx;ty+=e.clientY-ly;lx=e.clientX;ly=e.clientY;applyT();});
+document.addEventListener('mouseup',()=>{drag=false;cvs.classList.remove('grabbing');});
+cvs.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.1:0.9;const r=cvs.getBoundingClientRect();const mx=e.clientX-r.left,my=e.clientY-r.top;tx=mx-(mx-tx)*f;ty=my-(my-ty)*f;sc=Math.min(Math.max(sc*f,0.25),3);applyT();},{passive:false});
+let ltx=0,lty=0;
+cvs.addEventListener('touchstart',e=>{if(e.touches.length===1){ltx=e.touches[0].clientX;lty=e.touches[0].clientY;}});
+cvs.addEventListener('touchmove',e=>{if(e.touches.length===1){tx+=e.touches[0].clientX-ltx;ty+=e.touches[0].clientY-lty;ltx=e.touches[0].clientX;lty=e.touches[0].clientY;applyT();e.preventDefault();}},{passive:false});
+render();
+resetView();
+</script>
+</body>
+</html>
